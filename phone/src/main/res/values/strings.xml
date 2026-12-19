@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Balni 유튜브영상번역</string>
+    <string name="app_subtitle">유튜브 소리를 안경 상단 한글 자막으로</string>
+    <string name="desc_open_settings">설정 열기</string>
+    <string name="desc_back">뒤로가기</string>
+
+    <!-- ⚙ 드롭다운 팝업 4줄 -->
+    <string name="menu_caption">⚙️ 자막 · 번역 설정</string>
+    <string name="menu_api">🔑 API 입력</string>
+    <string name="menu_update">🔄 펌업 (업데이트)</string>
+    <string name="menu_support">☕ 후원하기</string>
+</resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#F7F8FA</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="primary">#0B7A3B</color>
+    <color name="primary_dark">#075C2C</color>
+    <color name="stop">#C62828</color>
+    <color name="text">#1B1D21</color>
+    <color name="dim">#6B7280</color>
+    <color name="divider">#E5E7EB</color>
+    <color name="input_bg">#F9FAFB</color>
+    <color name="hud_green">#00FF66</color>
+    <color name="warn_bg">#FFF4E5</color>
+    <color name="warn_text">#8A4B00</color>
+</resources>

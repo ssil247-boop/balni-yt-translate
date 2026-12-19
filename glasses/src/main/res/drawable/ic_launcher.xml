@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Balni 유튜브영상번역 안경 아이콘 — 검정 바탕에 #00FF66 상단 자막 두 줄 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#000000"
+        android:pathData="M0,0 L108,0 L108,108 L0,108 Z" />
+    <path
+        android:fillColor="#00FF66"
+        android:pathData="M18,26 L90,26 L90,36 L18,36 Z" />
+    <path
+        android:fillColor="#00FF66"
+        android:pathData="M18,46 L76,46 L76,56 L18,56 Z" />
+    <path
+        android:fillColor="#00FF66"
+        android:pathData="M18,64 L56,64 L56,70 L18,70 Z" />
+</vector>
