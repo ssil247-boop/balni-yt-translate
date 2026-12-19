@@ -66,6 +66,10 @@ data class ReleaseInfo(
         /** v1.0 릴리스 자산 이름 (문서·검증용) */
         const val PHONE_ASSET_V1_0 = "BalniYtTranslate-Phone-v1.0.apk"
         const val GLASSES_ASSET_V1_0 = "BalniYtTranslate-Glasses-v1.0.apk"
+
+        /** v1.1 릴리스 자산 이름 (2026-12-19 — 마이크 듣기 · API 키 보기/복사) */
+        const val PHONE_ASSET_V1_1 = "BalniYtTranslate-Phone-v1.1.apk"
+        const val GLASSES_ASSET_V1_1 = "BalniYtTranslate-Glasses-v1.1.apk"
     }
 }
 

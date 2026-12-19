@@ -30,6 +30,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import com.balni.yttranslate.shared.audio.AudioInputSource
 import com.balni.yttranslate.shared.caption.SubtitleItem
 import com.balni.yttranslate.shared.engine.TranslationEngine
 import com.balni.yttranslate.shared.text.LanguageBadge
@@ -37,10 +38,11 @@ import com.balni.yttranslate.shared.update.ReleaseInfo
 import com.balni.yttranslate.shared.update.UpdatePolicy
 
 /**
- * Balni 유튜브영상번역 v1.0 — **심플 메인 + ⚙ 둥근 드롭다운 팝업**.
+ * Balni 유튜브영상번역 v1.1 — **심플 메인 + ⚙ 둥근 드롭다운 팝업**.
  *
- *   ① 헤더: `Balni 유튜브영상번역` + 한 줄 상태(`● 대기 중 · ROKID 미연결`) + `ROKID 연결` 토글 칩 + 우측 상단 ⚙ (edge-to-edge 인셋)
- *   ② 메인 카드: `▶ 번역 시작 / ■ 번역 중지` 큰 버튼 · 요약 1줄(`감지: 자동 · 안경 상단 자막 · 지연 약 1.5~3초`) · 상태 1줄
+ *   ① 헤더: `Balni 유튜브영상번역` + 한 줄 상태(`● 대기 중 · ROKID 미연결` / `● 번역 중 · 🎤 마이크 듣기 · ROKID 연결됨`) + `ROKID 연결` 토글 칩 + 우측 상단 ⚙ (edge-to-edge 인셋)
+ *   ② 메인 카드: `▶ 번역 시작 / ■ 번역 중지` 큰 버튼 · 요약 1줄 · 작은 세그먼트 칩(`내부 소리` / `마이크`) · 상태 1줄
+ *        — 내부 소리에서 0 샘플이 이어지면 `🎤 마이크 모드로 1탭 전환` 버튼을 보여 준다.
  *   ③ 최근 번역 자막 미리보기 카드: 감지 언어 뱃지 + 1~2줄 한글 + (옵션) 원문
  *
  * ⚙ 를 누르면 그 바로 아래에 둥근 흰색 드롭다운 팝업 4줄이 뜬다 — 각 줄을 누르면 [SettingsActivity] 패널이 열린다.
@@ -68,6 +70,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnTranslate: Button
     private lateinit var tvSummary: TextView
     private lateinit var tvStatusLine: TextView
+    private lateinit var btnSourceInternal: Button
+    private lateinit var btnSourceMic: Button
+    private lateinit var btnSwitchMic: Button
 
     private lateinit var tvRecentEmpty: TextView
     private lateinit var recentContent: LinearLayout
@@ -94,7 +99,7 @@ class MainActivity : AppCompatActivity() {
 
     private val recordPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
-            launchProjection()
+            startForCurrentSource()
         } else {
             Toast.makeText(this, "오디오 권한(RECORD_AUDIO)이 필요합니다 — 번역 시작을 다시 눌러 허용해 주세요", Toast.LENGTH_LONG).show()
         }
@@ -299,9 +304,40 @@ class MainActivity : AppCompatActivity() {
         addTopMargin(tvSummary, 12, 0)
         mainCard.addView(tvSummary)
 
+        // v1.1 — 입력 소스 작은 세그먼트 칩 (`내부 소리` / `마이크`) — 1탭으로 간편 전환
+        val sourceRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        btnSourceInternal = newButton(UiPolicy.SOURCE_INTERNAL_CHIP, small = true).apply {
+            textSize = 12.5f
+            setPadding(dp(8), dp(9), dp(8), dp(9))
+        }
+        btnSourceMic = newButton(UiPolicy.SOURCE_MIC_CHIP, small = true).apply {
+            textSize = 12.5f
+            setPadding(dp(8), dp(9), dp(8), dp(9))
+        }
+        sourceRow.addView(btnSourceInternal, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        sourceRow.addView(
+            btnSourceMic,
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(8) }
+        )
+        addTopMargin(sourceRow, 8, 0)
+        mainCard.addView(sourceRow)
+
         tvStatusLine = textView("", 12.5f, R.color.dim).apply { addTopMargin(this, 10, 0) }
         mainCard.addView(tvStatusLine)
-        mainCard.addView(note("한국어 더빙(TTS)은 하지 않습니다 — 번역 자막만 안경 화면 위쪽에 띄웁니다. 번역 시작을 누르면 화면·오디오 캡처 권한을 한 번 묻습니다."))
+
+        // v1.1 — 내부 소리에서 0 샘플(캡처 차단)이 이어질 때만 보이는 1탭 전환 버튼
+        btnSwitchMic = newButton(UiPolicy.MIC_SWITCH_BUTTON, primary = true).apply {
+            textSize = 14f
+            setPadding(dp(10), dp(12), dp(10), dp(12))
+            visibility = View.GONE
+        }
+        addTopMargin(btnSwitchMic, 10, 0)
+        mainCard.addView(btnSwitchMic)
+
+        mainCard.addView(note("한국어 더빙(TTS)은 하지 않습니다 — 번역 자막만 안경 화면 위쪽에 띄웁니다. 내부 소리는 화면·오디오 캡처 권한을 한 번 묻고, 마이크 듣기는 묻지 않고 바로 시작합니다."))
         content.addView(mainCard)
 
         // ③ 최근 번역 자막 미리보기 카드
@@ -368,6 +404,9 @@ class MainActivity : AppCompatActivity() {
         btnSettings.setOnClickListener { showSettingsPopup() }
         btnLinkChip.setOnClickListener { toggleLink() }
         btnTranslate.setOnClickListener { toggleTranslate() }
+        btnSourceInternal.setOnClickListener { onSourceChipTapped(AudioInputSource.INTERNAL) }
+        btnSourceMic.setOnClickListener { onSourceChipTapped(AudioInputSource.MIC) }
+        btnSwitchMic.setOnClickListener { onSourceChipTapped(AudioInputSource.MIC) }
     }
 
     /** ⚙ 버튼 바로 아래에 둥근 흰색 드롭다운 팝업 4줄 */
@@ -423,6 +462,11 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "번역을 멈춥니다", Toast.LENGTH_SHORT).show()
             return
         }
+        startForCurrentSource()
+    }
+
+    /** 지금 고른 입력 소스로 번역을 시작한다 — 내부 소리는 MediaProjection 동의 창, 마이크 듣기는 바로 시작. */
+    private fun startForCurrentSource() {
         val prefs = TranslateRuntime.prefs
         val engine: TranslationEngine = prefs.engine
         if (prefs.apiKeyFor(engine).isBlank()) {
@@ -438,7 +482,52 @@ class MainActivity : AppCompatActivity() {
             recordPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
             return
         }
-        launchProjection()
+        if (prefs.inputSource == AudioInputSource.MIC) {
+            startMicCapture()
+        } else {
+            launchProjection()
+        }
+    }
+
+    /** v1.1 — 마이크 듣기: MediaProjection 동의 창 없이 바로 시작한다. */
+    private fun startMicCapture() {
+        try {
+            AudioCaptureService.startMic(this)
+            Toast.makeText(this, "마이크로 듣기 시작합니다 — 유튜브 앱 소리를 스피커로 들려 주세요", Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            CrashRecorder.append(this, Thread.currentThread().name, e)
+            Toast.makeText(this, "마이크 듣기를 시작하지 못했습니다: ${e.message ?: "알 수 없는 오류"}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /**
+     * v1.1 — 입력 소스 세그먼트 칩 · `🎤 마이크 모드로 1탭 전환` 공통 처리.
+     * 번역 중이면 지금 캡처를 멈추고 서비스가 내려간 뒤 새 소스로 다시 시작한다.
+     */
+    private fun onSourceChipTapped(target: AudioInputSource) {
+        val prefs = TranslateRuntime.prefs
+        if (prefs.inputSource == target) return
+        prefs.inputSource = target
+        val capturing = TranslateRuntime.capturing || AudioCaptureService.isActive
+        if (!capturing) {
+            Toast.makeText(this, "입력 소스: ${target.label}", Toast.LENGTH_SHORT).show()
+            refreshUi()
+            return
+        }
+        AudioCaptureService.stop(this)
+        waitStoppedThenStart(0)
+    }
+
+    private fun waitStoppedThenStart(attempt: Int) {
+        if (attempt > 30) {
+            refreshUi()
+            return
+        }
+        if (AudioCaptureService.isActive || TranslateRuntime.capturing) {
+            scroll.postDelayed({ waitStoppedThenStart(attempt + 1) }, 100)
+            return
+        }
+        startForCurrentSource()
     }
 
     /** MediaProjection 동의(화면·오디오 캡처) 창을 연다 */
@@ -515,9 +604,10 @@ class MainActivity : AppCompatActivity() {
         val capturing = TranslateRuntime.capturing || AudioCaptureService.isActive
         val linkOn = TranslateRuntime.isLinkOn()
         val clients = TranslateRuntime.linkClientCount()
+        val source = TranslateRuntime.currentSourceForUi()
 
         val blocked = capturing && TranslateRuntime.captureBlocked
-        tvHeaderStatus.text = if (blocked) UiPolicy.headerStatusBlocked() else UiPolicy.headerStatus(capturing, linkOn, clients)
+        tvHeaderStatus.text = if (blocked) UiPolicy.headerStatusBlocked(source) else UiPolicy.headerStatus(capturing, linkOn, clients, source)
         tvHeaderStatus.setTextColor(col(if (blocked || TranslateRuntime.lastError.isNotBlank()) R.color.stop else if (capturing) R.color.primary else R.color.dim))
 
         btnLinkChip.text = UiPolicy.linkChipText(linkOn, clients)
@@ -526,8 +616,18 @@ class MainActivity : AppCompatActivity() {
         btnTranslate.text = UiPolicy.mainButtonText(capturing)
         applyButtonStyle(btnTranslate, primary = !capturing, danger = capturing)
 
-        tvSummary.text = UiPolicy.summaryLine(prefs.subtitleOptions())
-        tvStatusLine.text = UiPolicy.statusLine(capturing, TranslateRuntime.captureBlocked, TranslateRuntime.lastError, TranslateRuntime.lastNotice)
+        // v1.1 — 입력 소스 세그먼트 칩 (`내부 소리` / `마이크`)
+        btnSourceInternal.text = UiPolicy.sourceChipLabel(AudioInputSource.INTERNAL)
+        btnSourceMic.text = UiPolicy.sourceChipLabel(AudioInputSource.MIC)
+        applyChipStyle(btnSourceInternal, active = source == AudioInputSource.INTERNAL)
+        applyChipStyle(btnSourceMic, active = source == AudioInputSource.MIC)
+
+        tvSummary.text = UiPolicy.summaryLine(prefs.subtitleOptions(), source)
+        tvStatusLine.text = UiPolicy.statusLine(
+            capturing, TranslateRuntime.captureBlocked, TranslateRuntime.lastError, TranslateRuntime.lastNotice,
+            source, linkOn, clients
+        )
+        btnSwitchMic.visibility = if (UiPolicy.showMicSwitch(capturing, TranslateRuntime.captureBlocked, source)) View.VISIBLE else View.GONE
         tvStatusLine.setTextColor(
             col(
                 when {

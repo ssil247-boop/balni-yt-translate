@@ -125,9 +125,12 @@ class V10SimpleUiTest {
     // ── 버전·릴리스 자산 ──────────────────────────────────────────────
 
     @Test
-    fun `v1_0_버전과_릴리스_자산_이름`() {
-        assertEquals("1.0", BuildConfig.VERSION_NAME)
-        assertEquals(1, BuildConfig.VERSION_CODE)
+    fun `v1_1_버전과_릴리스_자산_이름`() {
+        assertEquals("1.1", BuildConfig.VERSION_NAME)
+        assertEquals(2, BuildConfig.VERSION_CODE)
+        assertEquals("BalniYtTranslate-Phone-v1.1.apk", ReleaseInfo.PHONE_ASSET_V1_1)
+        assertEquals("BalniYtTranslate-Glasses-v1.1.apk", ReleaseInfo.GLASSES_ASSET_V1_1)
+        // v1.0 자산 이름은 문서·이력용으로 남아 있다
         assertEquals("BalniYtTranslate-Phone-v1.0.apk", ReleaseInfo.PHONE_ASSET_V1_0)
         assertEquals("BalniYtTranslate-Glasses-v1.0.apk", ReleaseInfo.GLASSES_ASSET_V1_0)
         val remote = ReleaseInfo(tagName = "apk-latest", versionCode = 2, versionName = "1.1")

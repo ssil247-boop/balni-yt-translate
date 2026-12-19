@@ -26,10 +26,27 @@ object VadGate {
     /** 16-bit PCM(±32768) 기준 — 보통 말소리 RMS 800~5000, 조용한 방 바닥 소음 10~80 */
     const val SPEECH_RMS_THRESHOLD = 220.0
 
+    /**
+     * v1.1 마이크 듣기용 임계값 — 마이크는 주변 소음(방 냉장고·에어컨·발자국)이 섞여
+     * 바닥 소음이 100~400 RMS 까지 올라간다. 그보다 위(스피커로 듣는 말소리·영상 소리)만 말소리로 본다.
+     */
+    const val MIC_SPEECH_RMS_THRESHOLD = 520.0
+
+    /** 입력 소스에 맞는 말소리 임계값 */
+    fun speechThresholdFor(source: AudioInputSource): Double = when (source) {
+        AudioInputSource.MIC -> MIC_SPEECH_RMS_THRESHOLD
+        AudioInputSource.INTERNAL -> SPEECH_RMS_THRESHOLD
+    }
+
     /** 이 비율 이상이 0 이면 디지털 무음으로 본다 */
     const val ZERO_RATIO_DIGITAL = 0.999
 
-    fun analyze(samples: ShortArray, offset: Int = 0, count: Int = samples.size - offset): VadResult {
+    fun analyze(
+        samples: ShortArray,
+        offset: Int = 0,
+        count: Int = samples.size - offset,
+        speechThreshold: Double = SPEECH_RMS_THRESHOLD
+    ): VadResult {
         if (count <= 0) return VadResult(0.0, 0, 1.0, isSpeech = false, isDigitalSilence = true)
         var sumSq = 0.0
         var peak = 0
@@ -52,7 +69,7 @@ object VadGate {
             rms = rms,
             peak = peak,
             zeroRatio = zeroRatio,
-            isSpeech = !digital && rms >= SPEECH_RMS_THRESHOLD,
+            isSpeech = !digital && rms >= speechThreshold,
             isDigitalSilence = digital
         )
     }

@@ -114,10 +114,11 @@ class GlassesHudTest {
     }
 
     @Test
-    fun `안경_앱_버전과_펌업_자산_이름은_v1_0`() {
-        assertEquals("1.0", BuildConfig.VERSION_NAME)
-        assertEquals(1, BuildConfig.VERSION_CODE)
+    fun `안경_앱_버전과_펌업_자산_이름은_v1_1`() {
+        assertEquals("1.1", BuildConfig.VERSION_NAME)
+        assertEquals(2, BuildConfig.VERSION_CODE)
+        assertEquals("BalniYtTranslate-Glasses-v1.1.apk", ReleaseInfo.GLASSES_ASSET_V1_1)
         assertEquals("BalniYtTranslate-Glasses-v1.0.apk", ReleaseInfo.GLASSES_ASSET_V1_0)
-        assertNotNull(YtTranslateCodec.decodeVersionInfo(YtTranslateCodec.encodeVersionInfo(com.balni.yttranslate.shared.protocol.GlassesVersion(1, "1.0"))))
+        assertNotNull(YtTranslateCodec.decodeVersionInfo(YtTranslateCodec.encodeVersionInfo(com.balni.yttranslate.shared.protocol.GlassesVersion(2, "1.1"))))
     }
 }

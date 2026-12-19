@@ -1,5 +1,7 @@
 package com.balni.yttranslate.phone
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -29,6 +31,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import com.balni.yttranslate.shared.audio.AudioInputSource
 import com.balni.yttranslate.shared.audio.AudioSpec
 import com.balni.yttranslate.shared.caption.SubtitleDisplayPolicy
 import com.balni.yttranslate.shared.caption.SubtitleFontSize
@@ -38,12 +41,12 @@ import com.balni.yttranslate.shared.update.UpdatePolicy
 import java.util.Locale
 
 /**
- * Balni 유튜브영상번역 v1.0 — 메인 우측 상단 ⚙ 드롭다운 팝업에서 고른 설정 화면 하나만 여는 창.
+ * Balni 유튜브영상번역 v1.1 — 메인 우측 상단 ⚙ 드롭다운 팝업에서 고른 설정 화면 하나만 여는 창.
  * AndroidManifest.xml 에 `.SettingsActivity` 로 반드시 등록되어 있다(계약 테스트로 확인).
  *
- *   · PANEL_CAPTION : ⚙️ 자막 · 번역 설정 — 글자 크기 · 줄 수 · 유지 시간 · 원문 보기 · 언어 뱃지 · 청크 간격 · 자동 펌업 토글 · 자가 크래시 기록
- *   · PANEL_API     : 🔑 API 입력 — 엔진 선택(Gemini/OpenAI/Groq) · API 키 입력 · 무료 한도/과금 안내
- *   · PANEL_UPDATE  : 🔄 펌업 (업데이트) — 현재 버전 v1.0 · 최신 확인 · 폰 업데이트 · 안경 펌업 (비밀번호 게이트)
+ *   · PANEL_CAPTION : ⚙️ 자막 · 번역 설정 — 글자 크기 · 줄 수 · 유지 시간 · 원문 보기 · 언어 뱃지 · 입력 소스(내부 소리 ↔ 마이크) · 청크 간격 · 자동 펌업 토글 · 자가 크래시 기록
+ *   · PANEL_API     : 🔑 API 입력 — 엔진 선택(Gemini/OpenAI/Groq) · API 키 입력 + 👁️ 보기/숨기기 · 📋 복사 · 무료 한도/과금 안내
+ *   · PANEL_UPDATE  : 🔄 펌업 (업데이트) — 현재 버전 v1.1 · 최신 확인 · 폰 업데이트 · 안경 펌업 (비밀번호 게이트 — 보기/복사 없음)
  *   · PANEL_SUPPORT : ☕ 후원하기 — 카카오페이 커피 한 잔 후원(1,000원 / 2,000원) · 후원 링크 변경
  */
 class SettingsActivity : AppCompatActivity() {
@@ -73,6 +76,8 @@ class SettingsActivity : AppCompatActivity() {
     private val lineButtons = LinkedHashMap<Int, Button>()
     private val durationButtons = LinkedHashMap<Long, Button>()
     private val chunkButtons = LinkedHashMap<Int, Button>()
+    private val sourceButtons = LinkedHashMap<AudioInputSource, Button>()
+    private lateinit var tvSourceNote: TextView
     private lateinit var swShowOriginal: Switch
     private lateinit var swShowBadge: Switch
     private lateinit var swAutoPush: Switch
@@ -85,6 +90,9 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var tvApiCardTitle: TextView
     private lateinit var tvKeyMask: TextView
     private lateinit var etApiKey: EditText
+    private lateinit var btnToggleApiKey: Button
+    private lateinit var btnCopyApiKey: Button
+    private var apiKeyVisible: Boolean = ApiKeyFieldPolicy.DEFAULT_VISIBLE
     private lateinit var btnSaveApi: Button
     private lateinit var tvApiSaved: TextView
     private lateinit var tvIssueGuide: TextView
@@ -398,6 +406,15 @@ class SettingsActivity : AppCompatActivity() {
         // ② 소리 캡처 · 번역
         val capCard = newCard()
         capCard.addView(sectionTitle("소리 캡처 · 번역"))
+        capCard.addView(label("입력 소스 (소리를 어디서 읽을까요)"))
+        val sourceRow = AudioInputSource.values().map { source ->
+            val b = makeChip(UiPolicy.sourceChipLabel(source))
+            sourceButtons[source] = b
+            b
+        }
+        capCard.addView(chipRow(sourceRow))
+        tvSourceNote = textView("", 12f, R.color.dim).apply { addTopMargin(this, 6, 0) }
+        capCard.addView(tvSourceNote)
         capCard.addView(label("청크 간격 (짧을수록 빠르지만 API 호출이 늘어요)"))
         val chunkRow = AudioSpec.CHUNK_INTERVAL_OPTIONS_MS.map { ms ->
             val b = makeChip(AudioSpec.chunkIntervalLabel(ms))
@@ -405,8 +422,8 @@ class SettingsActivity : AppCompatActivity() {
             b
         }
         capCard.addView(chipRow(chunkRow))
-        capCard.addView(note("유튜브 등 폰 내부 소리를 16kHz 모노로 잘라 무음(VAD)은 건너뛰고 번역합니다. 번역은 안경 상단 한글 자막으로만 표시하며 한국어 더빙(TTS)은 하지 않습니다."))
-        capCard.addView(note("연속 0 샘플(무음)이 10초 이어지면 DRM·캡처 차단으로 안내합니다."))
+        capCard.addView(note("소리를 16kHz 모노로 잘라 무음(VAD)은 건너뛰고 번역합니다. 마이크 듣기는 주변 소음이 섞이므로 말소리 임계값을 높게 잡습니다. 번역은 안경 상단 한글 자막으로만 표시하며 한국어 더빙(TTS)은 하지 않습니다."))
+        capCard.addView(note("내부 소리에서 연속 0 샘플(무음)이 10초 이어지면 DRM·캡처 차단으로 안내하고 Chrome 브라우저 또는 1탭 마이크 전환을 보여 줍니다. 마이크 듣기의 0 샘플은 DRM 이 아니라 마이크 무음(음량·마이크 확인) 안내입니다."))
         panelCaption.addView(capCard)
 
         // ③ 업데이트 · 진단
@@ -437,6 +454,8 @@ class SettingsActivity : AppCompatActivity() {
         lineButtons.forEach { (n, b) -> applyButtonStyle(b, primary = n == opts.maxLines) }
         durationButtons.forEach { (ms, b) -> applyButtonStyle(b, primary = ms == opts.durationMs) }
         chunkButtons.forEach { (ms, b) -> applyButtonStyle(b, primary = ms == opts.chunkIntervalMs) }
+        sourceButtons.forEach { (source, b) -> applyButtonStyle(b, primary = source == prefs.inputSource) }
+        if (::tvSourceNote.isInitialized) tvSourceNote.text = UiPolicy.sourceNote(prefs.inputSource)
         if (::swShowOriginal.isInitialized) {
             if (swShowOriginal.isChecked != opts.showOriginal) swShowOriginal.isChecked = opts.showOriginal
             if (swShowBadge.isChecked != opts.showBadge) swShowBadge.isChecked = opts.showBadge
@@ -480,9 +499,13 @@ class SettingsActivity : AppCompatActivity() {
         tvKeyMask = textView("", 12.5f, R.color.dim).apply { addTopMargin(this, 2, 0) }
         keyCard.addView(tvKeyMask)
         etApiKey = newEditText("API 키", multiLine = false).apply {
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            inputType = ApiKeyFieldPolicy.inputType(ApiKeyFieldPolicy.DEFAULT_VISIBLE)
         }
         keyCard.addView(etApiKey)
+        // v1.1 — API 키 👁️ 보기/숨기기 · 📋 복사 (사용자 본인 휴대폰에서 자기 키 확인·복사)
+        btnToggleApiKey = newButton(ApiKeyFieldPolicy.toggleLabel(ApiKeyFieldPolicy.DEFAULT_VISIBLE), primary = false, small = true)
+        btnCopyApiKey = newButton(ApiKeyFieldPolicy.BUTTON_COPY, primary = false, small = true)
+        keyCard.addView(row(btnToggleApiKey, btnCopyApiKey))
         btnSaveApi = newButton("설정 저장", primary = true)
         keyCard.addView(row(btnSaveApi))
         tvApiSaved = saveStatusTextView()
@@ -490,6 +513,7 @@ class SettingsActivity : AppCompatActivity() {
         tvIssueGuide = note("")
         keyCard.addView(tvIssueGuide)
         keyCard.addView(note("키는 이 휴대폰에만 저장됩니다 — 소스·APK·GitHub 저장소에 들어가지 않습니다. 화면·로그에도 원문을 남기지 않습니다."))
+        keyCard.addView(note(ApiKeyFieldPolicy.note()))
         panelApi.addView(keyCard)
 
         val noteCard = newCard()
@@ -512,8 +536,38 @@ class SettingsActivity : AppCompatActivity() {
         suppressKeyDirty = true
         etApiKey.setText(prefs.apiKeyFor(engine))
         suppressKeyDirty = false
+        // v1.1 — 다른 엔진 키가 바로 드러나지 않게 항상 숨김으로 돌아간다
+        apiKeyVisible = ApiKeyFieldPolicy.visibleAfterEngineSwitch()
+        applyApiKeyVisibility()
         tvApiSaved.text = ""
         refreshApiUi()
+    }
+
+    /** v1.1 — API 키 입력 칸의 `👁️ 보기/숨기기` 상태를 화면에 반영한다. (펌업 비밀번호에는 쓰지 않는다) */
+    private fun applyApiKeyVisibility() {
+        if (!::etApiKey.isInitialized) return
+        etApiKey.inputType = ApiKeyFieldPolicy.inputType(apiKeyVisible)
+        try {
+            etApiKey.setSelection(etApiKey.text?.length ?: 0)
+        } catch (_: Exception) {
+        }
+        if (::btnToggleApiKey.isInitialized) btnToggleApiKey.text = ApiKeyFieldPolicy.toggleLabel(apiKeyVisible)
+    }
+
+    /** v1.1 — API 키를 이 휴대폰 클립보드로 복사하고 `복사됐어요` 토스트를 띄운다. */
+    private fun copyApiKeyToClipboard() {
+        val value = ApiKeyFieldPolicy.copyValue(etApiKey.text?.toString())
+        if (value == null) {
+            Toast.makeText(this, ApiKeyFieldPolicy.NOTHING_TO_COPY_MESSAGE, Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            clipboard?.setPrimaryClip(ClipData.newPlainText(ApiKeyFieldPolicy.CLIP_LABEL, value))
+            Toast.makeText(this, ApiKeyFieldPolicy.COPIED_MESSAGE, Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            Toast.makeText(this, "복사하지 못했습니다: ${e.message ?: "알 수 없는 오류"}", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun refreshApiUi() {
@@ -528,6 +582,7 @@ class SettingsActivity : AppCompatActivity() {
         etApiKey.hint = engine.keyHint
         tvIssueGuide.text = SettingsPolicy.issueGuide(engine)
         tvApiNotes.text = SettingsPolicy.engineNotes(engine).joinToString("\n\n")
+        applyApiKeyVisibility()
     }
 
     // ── 🔄 펌업 (업데이트) ───────────────────────────────────────────
@@ -583,6 +638,8 @@ class SettingsActivity : AppCompatActivity() {
         suppressKeyDirty = true
         etApiKey.setText(prefs.apiKeyFor(currentEngine()))
         suppressKeyDirty = false
+        apiKeyVisible = ApiKeyFieldPolicy.DEFAULT_VISIBLE
+        applyApiKeyVisibility()
         swShowOriginal.isChecked = prefs.showOriginal
         swShowBadge.isChecked = prefs.showBadge
         swAutoPush.isChecked = prefs.autoPushGlasses
@@ -623,6 +680,26 @@ class SettingsActivity : AppCompatActivity() {
                 TranslateRuntime.notifyChanged()
             }
         }
+        sourceButtons.forEach { (source, b) ->
+            b.setOnClickListener {
+                if (prefs.inputSource != source) {
+                    prefs.inputSource = source
+                    if (TranslateRuntime.capturing || AudioCaptureService.isActive) {
+                        AudioCaptureService.stop(this)
+                        Toast.makeText(this, "입력 소스를 바꿨습니다 — 메인에서 ▶ 번역 시작을 눌러 다시 시작하세요", Toast.LENGTH_LONG).show()
+                    } else {
+                        Toast.makeText(this, "입력 소스: ${source.label}", Toast.LENGTH_SHORT).show()
+                    }
+                    refreshCaptionUi()
+                    TranslateRuntime.notifyChanged()
+                }
+            }
+        }
+        btnToggleApiKey.setOnClickListener {
+            apiKeyVisible = ApiKeyFieldPolicy.nextVisible(apiKeyVisible)
+            applyApiKeyVisibility()
+        }
+        btnCopyApiKey.setOnClickListener { copyApiKeyToClipboard() }
         swShowOriginal.setOnCheckedChangeListener { _, checked ->
             prefs.showOriginal = checked
             TranslateRuntime.notifyChanged()

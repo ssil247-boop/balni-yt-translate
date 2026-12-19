@@ -54,8 +54,22 @@ object SubtitleDisplayPolicy {
     /** 안경 화면에서 자막을 그리는 영역 — 화면 높이의 30% (640 → 192px) */
     const val TOP_REGION_RATIO = 0.30f
 
-    const val CAPTURE_BLOCKED_MESSAGE = "⚠ 캡처 차단 — 0 샘플이 계속돼요. DRM 영상은 자막을 읽을 수 없어요"
+    /**
+     * v1.1 — 내부 소리 모드에서 연속 0 샘플이 이어질 때.
+     * 유튜브 앱처럼 `AudioPlaybackCapture` 를 막아 둔 앱은 0 샘플만 들어오므로 Chrome 브라우저 또는 1탭 마이크 전환을 안내한다.
+     */
+    const val CAPTURE_BLOCKED_MESSAGE =
+        "⚠ 캡처 차단 — 0 샘플이 계속돼요. DRM 영상은 자막을 읽을 수 없어요. Chrome 브라우저에서 재생하거나 '마이크' 모드로 전환하세요"
+
+    /** 화면에 함께 띄우는 짧은 안내 (1탭 전환 버튼 위 설명) */
+    const val CAPTURE_BLOCKED_SHORT_HINT = "Chrome 브라우저에서 재생하거나 '마이크' 모드로 전환하세요"
+
+    /** v1.1 — 마이크 듣기 모드에서 0 샘플(마이크 무음)이 이어질 때. DRM 이 아니라 마이크 확인 안내 */
+    const val MIC_NO_SIGNAL_MESSAGE =
+        "⚠ 마이크에 소리가 들어오지 않아요 — 스피커 볼륨을 올리고 마이크를 가리지 않았는지 확인해 주세요"
+
     const val CAPTURE_RECOVERED_MESSAGE = "소리가 다시 들어와 번역을 이어갑니다"
+    const val MIC_RECOVERED_MESSAGE = "다시 소리가 들어와 번역을 이어갑니다"
 
     fun normalizeDuration(ms: Long): Long = if (ms in DURATION_OPTIONS_MS) ms else DEFAULT_DURATION_MS
 

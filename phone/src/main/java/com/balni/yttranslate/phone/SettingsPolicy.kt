@@ -7,7 +7,9 @@ import com.balni.yttranslate.shared.engine.TranslationEngine
  *
  * · API 키는 앞뒤 공백만 다듬어 저장한다. 비워 저장하면 키를 지운다.
  * · 키 형식은 **경고만** 한다(막지 않는다) — 발급처가 형식을 바꿀 수 있어서.
- * · 화면·토스트에는 키 원문을 절대 보여 주지 않는다([maskKey]).
+ * · 저장 상태 요약([maskKey])과 로그에는 키 원문을 절대 보여 주지 않는다.
+ * · v1.1 — 원문은 API 키 입력 칸에서만 사용자가 `👁️ 보기` 를 눌렀을 때 펼쳐 보이고([ApiKeyFieldPolicy]),
+ *   `📋 복사` 로 클립보드에 넣을 수 있다. 펌업 비밀번호는 계속 보기·복사 불가다.
  */
 object SettingsPolicy {
 

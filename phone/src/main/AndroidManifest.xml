@@ -5,10 +5,12 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
-    <!-- 폰 내부 재생 오디오 캡처: MediaProjection + AudioPlaybackCapture (Android 10 / API 29+) -->
+    <!-- 소리 캡처 공통 권한: 내부 소리(MediaProjection + AudioPlaybackCapture) · 마이크 듣기(AudioRecord) (Android 10 / API 29+) -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <!-- v1.1 마이크 듣기 모드 전경 서비스 (foregroundServiceType="microphone") -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- 안경과 블루투스 SPP 연결 -->
@@ -49,11 +51,11 @@
             android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize" />
 
-        <!-- 번역 중 폰 내부 소리 캡처를 유지하는 전경 서비스 (mediaProjection) -->
+        <!-- 번역 중 소리 캡처를 유지하는 전경 서비스 — 내부 소리(mediaProjection) · 마이크 듣기(microphone, v1.1) -->
         <service
             android:name=".AudioCaptureService"
             android:exported="false"
-            android:foregroundServiceType="mediaProjection" />
+            android:foregroundServiceType="mediaProjection|microphone" />
 
         <!-- 「ROKID 연결」 중 블루투스 SPP 서버 유지 -->
         <service

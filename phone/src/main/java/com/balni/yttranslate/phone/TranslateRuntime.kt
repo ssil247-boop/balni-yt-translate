@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import com.balni.yttranslate.shared.audio.AudioInputSource
 import com.balni.yttranslate.shared.audio.PcmChunk
 import com.balni.yttranslate.shared.caption.SubtitleItem
 import com.balni.yttranslate.shared.engine.TranslationOutput
@@ -62,6 +63,11 @@ object TranslateRuntime {
     /** 마지막 안내 (차단·복구·중지 사유) */
     @Volatile
     var lastNotice: String = ""
+        private set
+
+    /** v1.1 — 지금 번역 중인 캡처의 입력 소스 (내부 소리 / 마이크 듣기) */
+    @Volatile
+    var activeSource: AudioInputSource = AudioInputSource.INTERNAL
         private set
 
     /** 마지막 번역 실패 문구 (API 키 없음·한도 초과·네트워크 등) */
@@ -164,14 +170,19 @@ object TranslateRuntime {
         audioLevel = level
     }
 
-    fun onCaptureStarted() {
+    fun onCaptureStarted(source: AudioInputSource = AudioInputSource.INTERNAL) {
         capturing = true
+        activeSource = source
         captureBlocked = false
         lastError = ""
         lastNotice = ""
         audioLevel = 0
         notifyChanged()
     }
+
+    /** 화면이 쓰는 현재 입력 소스 — 번역 중이면 실제 캡처 소스, 아니면 설정값 */
+    fun currentSourceForUi(): AudioInputSource =
+        if (capturing) activeSource else prefs.inputSource
 
     fun onCaptureStopped(reason: String = "") {
         capturing = false

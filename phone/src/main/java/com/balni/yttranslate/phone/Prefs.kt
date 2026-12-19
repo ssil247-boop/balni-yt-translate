@@ -2,6 +2,7 @@ package com.balni.yttranslate.phone
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.balni.yttranslate.shared.audio.AudioInputSource
 import com.balni.yttranslate.shared.audio.AudioSpec
 import com.balni.yttranslate.shared.caption.SubtitleDisplayPolicy
 import com.balni.yttranslate.shared.caption.SubtitleFontSize
@@ -32,6 +33,9 @@ class Prefs(context: Context) {
 
         /** 후원 링크 기본값 — 카카오페이 송금 링크 (Balni 내비·부동산·오토플랜과 동일) */
         const val DEFAULT_DONATE_LINK: String = DonationPolicy.DEFAULT_LINK
+
+        /** v1.1 입력 소스 기본값 — 내부 소리 (유튜브 앱에서 막히면 마이크로 1탭 전환) */
+        const val DEFAULT_INPUT_SOURCE_KEY: String = AudioInputSource.KEY_INTERNAL
 
         fun apiKeyPrefName(engine: TranslationEngine): String = "api_key_${engine.id}"
     }
@@ -104,6 +108,16 @@ class Prefs(context: Context) {
     var chunkIntervalMs: Int
         get() = AudioSpec.normalizeChunkInterval(sp.getInt("chunk_interval_ms", DEFAULT_CHUNK_INTERVAL_MS))
         set(value) { sp.edit().putInt("chunk_interval_ms", AudioSpec.normalizeChunkInterval(value)).apply() }
+
+    // ── v1.1 입력 소스 (내부 소리 ↔ 마이크 듣기) ─────────────────────
+
+    /** 입력 소스 — 저장된 문자열을 [AudioInputSource] 로 읽는다. 모르는 값이면 내부 소리 */
+    var inputSource: AudioInputSource
+        get() = AudioInputSource.fromKey(sp.getString("input_source", DEFAULT_INPUT_SOURCE_KEY))
+        set(value) { sp.edit().putString("input_source", value.key).apply() }
+
+    /** 저장된 문자열 그대로 — `internal` / `mic` */
+    val inputSourceKey: String get() = inputSource.key
 
     /** 지금 설정으로 만든 자막 옵션 */
     fun subtitleOptions(): SubtitleOptions = SubtitleOptions(

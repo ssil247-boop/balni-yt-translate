@@ -120,11 +120,15 @@ class ManifestContractTest {
     // ── 폰 매니페스트: 서비스·권한·Application ───────────────────────
 
     @Test
-    fun `전경_서비스가_mediaProjection_정확히_선언되고_권한이_있다`() {
+    fun `전경_서비스가_mediaProjection과_microphone을_정확히_선언하고_권한이_있다`() {
         val services = serviceBlocks()
         val capture = services.firstOrNull { it.contains(".AudioCaptureService") }
         assertNotNull("AudioCaptureService 등록", capture)
-        assertTrue(capture!!.contains("android:foregroundServiceType=\"mediaProjection\""))
+        // v1.1 — 내부 소리(mediaProjection) + 마이크 듣기(microphone) 두 타입을 정확히 선언한다
+        assertTrue(
+            "AudioCaptureService 타입: $capture",
+            capture!!.contains("android:foregroundServiceType=\"mediaProjection|microphone\"")
+        )
         assertTrue(capture.contains("android:exported=\"false\""))
 
         val link = services.firstOrNull { it.contains(".GlassesLinkService") }
@@ -139,6 +143,7 @@ class ManifestContractTest {
             "android.permission.RECORD_AUDIO",
             "android.permission.FOREGROUND_SERVICE",
             "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION",
+            "android.permission.FOREGROUND_SERVICE_MICROPHONE",
             "android.permission.POST_NOTIFICATIONS",
             "android.permission.INTERNET",
             "android.permission.BLUETOOTH_CONNECT",
@@ -147,6 +152,10 @@ class ManifestContractTest {
         )) {
             assertTrue("권한 누락: $perm", manifest.contains(perm))
         }
+        // v1.1 — 마이크 듣기 소스는 AudioRecord(AudioSource.MIC) 와 microphone FGS 타입을 쓴다
+        val captureSrc = readPhone("src/main/java/com/balni/yttranslate/phone/AudioCaptureService.kt")
+        assertTrue(captureSrc.contains("MediaRecorder.AudioSource.MIC"))
+        assertTrue(captureSrc.contains("FOREGROUND_SERVICE_TYPE_MICROPHONE"))
         // FileProvider
         assertTrue(manifest.contains("androidx.core.content.FileProvider"))
         assertTrue(manifest.contains("android:authorities=\"\${applicationId}.fileprovider\""))
@@ -203,11 +212,11 @@ class ManifestContractTest {
         assertTrue(hudSrc.contains("class HudActivity : AppCompatActivity()"))
         val hudViewSrc = projectFile("glasses", "src/main/java/com/balni/yttranslate/glasses/HudView.kt").readText()
         assertTrue(hudViewSrc.contains("class HudView"))
-        // 안경 앱은 별도 앱 ID·버전 1.0
+        // 안경 앱은 별도 앱 ID· version 1.1 (versionCode 2, 2026-12-19)
         val gBuild = projectFile("glasses", "build.gradle.kts").readText()
         assertTrue(gBuild.contains("applicationId = \"com.balni.yttranslate.glasses\""))
-        assertTrue(gBuild.contains("versionCode = 1"))
-        assertTrue(gBuild.contains("versionName = \"1.0\""))
+        assertTrue(gBuild.contains("versionCode = 2"))
+        assertTrue(gBuild.contains("versionName = \"1.1\""))
         val gThemes = projectFile("glasses", "src/main/res/values/themes.xml").readText()
         assertTrue(gThemes.contains("<style name=\"Theme.BalniYtTranslateGlasses\" parent=\"Theme.AppCompat.NoActionBar\">"))
         val gStrings = projectFile("glasses", "src/main/res/values/strings.xml").readText()

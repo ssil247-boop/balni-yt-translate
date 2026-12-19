@@ -1,6 +1,7 @@
 package com.balni.yttranslate.shared.caption
 
 import com.balni.yttranslate.shared.audio.AudioChunkSplitter
+import com.balni.yttranslate.shared.audio.AudioInputSource
 import com.balni.yttranslate.shared.audio.CaptureState
 import com.balni.yttranslate.shared.audio.CaptureWatch
 import com.balni.yttranslate.shared.audio.PcmChunk
@@ -40,7 +41,9 @@ sealed class PipelineEvent {
 class SubtitlePipeline(
     private val translator: SubtitleTranslator,
     options: SubtitleOptions = SubtitleOptions(),
-    private val clock: () -> Long = { System.currentTimeMillis() }
+    private val clock: () -> Long = { System.currentTimeMillis() },
+    /** v1.1 입력 소스 — 마이크 듣기는 VAD 임계값이 높고, 0 샘플은 DRM 이 아니라 마이크 무음 안내를 냅니다. */
+    val inputSource: AudioInputSource = AudioInputSource.INTERNAL
 ) {
     var options: SubtitleOptions = options.normalized()
         private set
@@ -96,16 +99,19 @@ class SubtitlePipeline(
     private fun process(chunk: PcmChunk): List<PipelineEvent> {
         chunksSeen++
         val events = ArrayList<PipelineEvent>(2)
-        val vad = VadGate.analyze(chunk.samples)
+        val vad = VadGate.analyze(
+            chunk.samples,
+            speechThreshold = VadGate.speechThresholdFor(inputSource)
+        )
         val update = watch.onChunk(vad)
 
         if (update.changed && update.current == CaptureState.CAPTURE_BLOCKED) {
             blocked = true
-            events.add(PipelineEvent.CaptureBlocked(SubtitleDisplayPolicy.CAPTURE_BLOCKED_MESSAGE))
+            events.add(PipelineEvent.CaptureBlocked(blockedMessage()))
         }
         if (update.changed && update.previous == CaptureState.CAPTURE_BLOCKED && update.current != CaptureState.CAPTURE_BLOCKED) {
             blocked = false
-            events.add(PipelineEvent.CaptureRecovered(SubtitleDisplayPolicy.CAPTURE_RECOVERED_MESSAGE))
+            events.add(PipelineEvent.CaptureRecovered(recoveredMessage()))
         }
 
         if (!vad.isSpeech) {
@@ -150,5 +156,19 @@ class SubtitlePipeline(
         translatedCount++
         events.add(PipelineEvent.Subtitle(item))
         return events
+    }
+
+    /**
+     * 0 샘플이 계속될 때의 안내 — 내부 소리는 DRM·캡처 차단 + Chrome/마이크 전환 안내,
+     * 마이크 듣기는 DRM 이 아니라 마이크 무음(음량·마이크 확인) 안내.
+     */
+    private fun blockedMessage(): String = when (inputSource) {
+        AudioInputSource.MIC -> SubtitleDisplayPolicy.MIC_NO_SIGNAL_MESSAGE
+        AudioInputSource.INTERNAL -> SubtitleDisplayPolicy.CAPTURE_BLOCKED_MESSAGE
+    }
+
+    private fun recoveredMessage(): String = when (inputSource) {
+        AudioInputSource.MIC -> SubtitleDisplayPolicy.MIC_RECOVERED_MESSAGE
+        AudioInputSource.INTERNAL -> SubtitleDisplayPolicy.CAPTURE_RECOVERED_MESSAGE
     }
 }
